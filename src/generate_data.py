@@ -18,8 +18,32 @@ from pathlib import Path
 
 import pandas as pd
 
-SEED = 42
-RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
+try:
+    import yaml
+except ImportError:  # config file is optional; defaults below apply
+    yaml = None
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+RAW_DIR = BASE_DIR / "data" / "raw"
+CONFIG_PATH = BASE_DIR / "config" / "simulation_config.yaml"
+
+DEFAULT_CONFIG = {
+    "seed": 42,
+    "start_date": "2026-01-01",
+    "days": 180,
+    "n_jobs": 2000,
+    "drivers_per_depot": 12,
+    "vehicles_per_depot": 10,
+    "avg_km_per_day": 700,
+}
+
+
+def load_config(path: Path = CONFIG_PATH) -> dict:
+    config = dict(DEFAULT_CONFIG)
+    if yaml is not None and path.exists():
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        config.update(loaded)
+    return config
 
 DEPOTS = [
     ("BNE", "Brisbane", "QLD"),
@@ -86,7 +110,7 @@ def build_vehicles(n_per_depot: int = 10) -> pd.DataFrame:
 
 def build_jobs(drivers: pd.DataFrame, vehicles: pd.DataFrame,
                n_jobs: int = 2000, start: date = date(2026, 1, 1),
-               days: int = 180) -> pd.DataFrame:
+               days: int = 180, avg_km_per_day: int = 700) -> pd.DataFrame:
     codes = [c for c, _, _ in DEPOTS]
     rows = []
     for job_id in range(1, n_jobs + 1):
@@ -94,22 +118,26 @@ def build_jobs(drivers: pd.DataFrame, vehicles: pd.DataFrame,
         destination = random.choice(codes)
         pickup = start + timedelta(days=random.randint(0, days))
         dist = distance_km(origin, destination)
-        transit_days = max(0, round(dist / 700))  # ~700 km/day linehaul pace
+        transit_days = max(0, round(dist / avg_km_per_day))
         planned_delivery = pickup + timedelta(days=transit_days)
         status = random.choice(JOB_STATUSES)
-        # Actual delivery: mostly on time, sometimes late.
-        delay = random.choices([0, 0, 0, 1, 1, 2, 3], k=1)[0]
+        # Actual delivery: mostly on time, sometimes late
+        # (~88% on time, 8% one day late, 4% major delay).
+        delay = random.choices([0, 1, 2, 3], weights=[88, 8, 3, 1], k=1)[0]
         actual_delivery = planned_delivery + timedelta(days=delay) if status == "delivered" else None
+        # Assign a vehicle from the origin depot and keep the load
+        # within its capacity, as a real dispatch would.
+        vehicle = vehicles[vehicles.home_depot == origin].sample(
+            n=1, random_state=random.randint(0, 10**9)).iloc[0]
         rows.append({
             "job_id": job_id,
             "origin_depot": origin,
             "destination_depot": destination,
             "driver_id": int(random.choice(
                 drivers.loc[drivers.home_depot == origin, "driver_id"].tolist())),
-            "vehicle_id": int(random.choice(
-                vehicles.loc[vehicles.home_depot == origin, "vehicle_id"].tolist())),
+            "vehicle_id": int(vehicle["vehicle_id"]),
             "freight_type": random.choice(FREIGHT_TYPES),
-            "weight_kg": random.randint(200, 24000),
+            "weight_kg": random.randint(200, int(vehicle["capacity_kg"])),
             "distance_km": dist,
             "pickup_date": pickup,
             "planned_delivery_date": planned_delivery,
@@ -120,12 +148,19 @@ def build_jobs(drivers: pd.DataFrame, vehicles: pd.DataFrame,
 
 
 def main() -> None:
-    random.seed(SEED)
+    config = load_config()
+    random.seed(config["seed"])
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     depots = build_depots()
-    drivers = build_drivers()
-    vehicles = build_vehicles()
-    jobs = build_jobs(drivers, vehicles)
+    drivers = build_drivers(config["drivers_per_depot"])
+    vehicles = build_vehicles(config["vehicles_per_depot"])
+    jobs = build_jobs(
+        drivers, vehicles,
+        n_jobs=config["n_jobs"],
+        start=date.fromisoformat(str(config["start_date"])),
+        days=config["days"],
+        avg_km_per_day=config["avg_km_per_day"],
+    )
     for name, df in [("depots", depots), ("drivers", drivers),
                      ("vehicles", vehicles), ("jobs", jobs)]:
         path = RAW_DIR / f"{name}.csv"

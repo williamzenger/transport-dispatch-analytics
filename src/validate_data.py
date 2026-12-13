@@ -24,6 +24,25 @@ REQUIRED_COLUMNS = {
 
 VALID_STATUSES = {"delivered", "in_transit", "cancelled"}
 
+# Business-rule thresholds (config/business_rules.yaml is the source of
+# truth; these defaults mirror it so the module works standalone).
+ON_TIME_MAX_DELAY_DAYS = 0
+MAJOR_DELAY_MIN_DAYS = 2
+
+
+def is_on_time(delay_days: float) -> bool:
+    """A delivered job is on time when delay_days <= 0."""
+    return delay_days <= ON_TIME_MAX_DELAY_DAYS
+
+
+def delay_category(delay_days: float) -> str:
+    """Classify a delivered job's delay: on_time / minor_delay / major_delay."""
+    if delay_days <= ON_TIME_MAX_DELAY_DAYS:
+        return "on_time"
+    if delay_days < MAJOR_DELAY_MIN_DAYS:
+        return "minor_delay"
+    return "major_delay"
+
 
 def check_required_columns(name: str, df: pd.DataFrame) -> list[str]:
     missing = [c for c in REQUIRED_COLUMNS[name] if c not in df.columns]

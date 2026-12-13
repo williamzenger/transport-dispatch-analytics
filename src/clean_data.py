@@ -37,8 +37,10 @@ def add_job_metrics(jobs: pd.DataFrame) -> pd.DataFrame:
     jobs = jobs.copy()
     jobs["transit_days"] = (jobs["actual_delivery_date"] - jobs["pickup_date"]).dt.days
     jobs["delay_days"] = (jobs["actual_delivery_date"] - jobs["planned_delivery_date"]).dt.days
-    jobs["on_time"] = jobs["delay_days"].le(0)
-    jobs.loc[jobs["status"] != "delivered", ["transit_days", "delay_days", "on_time"]] = pd.NA
+    jobs["on_time"] = jobs["delay_days"].le(0).astype("boolean")
+    not_delivered = jobs["status"] != "delivered"
+    jobs.loc[not_delivered, ["transit_days", "delay_days"]] = pd.NA
+    jobs.loc[not_delivered, "on_time"] = pd.NA
     return jobs
 
 
