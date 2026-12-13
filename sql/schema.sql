@@ -39,6 +39,4 @@ CREATE TABLE jobs (
                           CHECK (status IN ('delivered', 'in_transit', 'cancelled'))
 );
 
-CREATE INDEX idx_jobs_pickup_date ON jobs (pickup_date);
-CREATE INDEX idx_jobs_origin      ON jobs (origin_depot);
-CREATE INDEX idx_jobs_driver      ON jobs (driver_id);
+-- Indexes live in indexes.sql; reporting views in views.sql.
