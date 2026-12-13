@@ -7,14 +7,16 @@ Each stage is a single script with one responsibility, so the flow is easy to
 follow, test and extend.
 
 ```
-generate_data.py        clean_data.py         validate_data.py
-      │                       │                       │
-      ▼                       ▼                       ▼
- data/raw/*.csv  ──►  data/processed/*.csv  ──►  quality gate
-                              │
-              ┌───────────────┼────────────────┐
-              ▼               ▼                ▼
-      notebooks/ (EDA)   sql/ (analysis)   powerbi/ (dashboard)
+config/ (simulation + business rules)
+      │
+generate_data.py → clean_data.py → validate_data.py → load_data.py
+      │                  │                │                  │
+ data/raw/*.csv   data/processed/*.csv  quality gate    SQLite database
+                              │                              │
+              ┌───────────────┼───────────────┐              │
+              ▼               ▼               ▼              ▼
+      notebooks/ (EDA)   sql/ (analysis)   powerbi/    sql/views.sql
+                                            (dashboard)  (KPIs)
 ```
 
 ## Stages
@@ -29,11 +31,16 @@ generate_data.py        clean_data.py         validate_data.py
 3. **Validate** — `src/validate_data.py` checks required columns, unique IDs,
    positive weights/distances, valid statuses and complete delivery dates.
    The same checks run in the pytest suite.
-4. **Analyse** — exploratory analysis in `notebooks/`, repeatable analytical
-   questions in `sql/analysis_queries.sql` against the schema in
-   `sql/schema.sql`.
-5. **Present** — a Power BI dashboard built on the processed data, with
+4. **Load** — `src/load_data.py` rebuilds a SQLite database from the processed
+   CSVs, applying `sql/schema.sql`, `sql/indexes.sql` and `sql/views.sql`.
+5. **Analyse** — exploratory analysis in `notebooks/`, repeatable analytical
+   questions in `sql/analysis_queries.sql`.
+6. **Present** — a Power BI dashboard built on the processed data, with
    screenshots kept in `powerbi/dashboard_screenshots/`.
+
+`python src/run_pipeline.py` runs stages 1–4 in order. Business definitions
+(on-time, delay categories, KPI targets) live in `config/business_rules.yaml`
+and are mirrored in the Python validation, SQL views and DAX measures.
 
 ## Design choices
 
