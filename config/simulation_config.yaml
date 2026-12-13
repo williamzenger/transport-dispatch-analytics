@@ -1,0 +1,11 @@
+# Synthetic data simulation settings, read by src/generate_data.py.
+# Change these to regenerate a different-sized dataset; the seed keeps
+# any given configuration reproducible.
+
+seed: 42
+start_date: "2026-01-01"
+days: 180            # pickup dates are spread over this many days
+n_jobs: 2000
+drivers_per_depot: 12
+vehicles_per_depot: 10
+avg_km_per_day: 700  # linehaul pace used to plan delivery dates

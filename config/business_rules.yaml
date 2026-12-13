@@ -1,0 +1,24 @@
+# Business rules for dispatch operations analytics.
+# These definitions are the single source of truth used by
+# src/validate_data.py, the SQL views and the Power BI measures.
+# See docs/business_rules.md for the plain-English version.
+
+on_time:
+  # A delivered job is on time when actual delivery is on or before
+  # the planned delivery date (delay_days <= 0).
+  max_delay_days: 0
+
+delay_categories:
+  on_time: 0        # delay_days <= 0
+  minor_delay: 1    # delay_days == 1
+  major_delay: 2    # delay_days >= 2
+
+validation:
+  min_weight_kg: 1
+  min_distance_km: 1
+  valid_statuses: [delivered, in_transit, cancelled]
+  valid_licence_classes: [HR, HC, MC]
+
+kpi_targets:
+  on_time_pct: 95.0        # network-wide on-time delivery target (%)
+  major_delay_pct_max: 2.0 # share of delivered jobs with delay >= 2 days (%)
